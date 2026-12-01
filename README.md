@@ -6,6 +6,7 @@
 
 - [md2html](./md2html) 将 Markdown 笔记目录转换为 HTML 网站
 - [obsidian-template](./obsidian-template) obsidian模板，包含任务清单、间隔复习笔记、习惯打卡等插件
+- [rss2txt](./rss2txt) 把 V2EX 的 AI、科技、生活分享话题转成纯文本，输出到指定 txt 文件，配合单行阅读器使用。目前支持 V2EX，后续可扩展其他平台。
 - [appLauncher](./appLauncher) 多应用一键启动工具，支持分类管理和启动带参数的应用。
 - [bookWhisper](./bookWhisper) AI 解读书籍
 - [stretchlyMonitor](./stretchlyMonitor) 记录stretchly退出次数，并与obsidian的习惯打卡相关联

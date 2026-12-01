@@ -1,0 +1,27 @@
+[project]
+name = "rss2txt"
+version = "0.1.0"
+description = "把 V2EX 的 AI/科技/生活话题转成纯文本"
+requires-python = ">=3.10"
+dependencies = [
+    "requests>=2.31",       # 抓 RSS 和主题页
+    "feedparser>=6.0",      # 解析 Atom
+    "beautifulsoup4>=4.12", # 解析主题页里的评论
+    "pyyaml>=6.0",          # 配置文件解析
+    "click>=8.0",           # CLI 框架
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+rss2txt = "rss2txt.main:cli"
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

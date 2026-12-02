@@ -5,7 +5,7 @@ MButton::
 CapsLock::
 	WinGet, current_id, ID, A
 	WinGetTitle, current_title, ahk_id %current_id%
-	if (InStr(current_title, "Cherry Studio"))
+	if (InStr(current_title, "Cherry Studio") || InStr(current_title, "豆包"))
 	{
 		SendInput ^{Tab}
 	}
@@ -17,7 +17,7 @@ CapsLock::
 		{
 			this_id := id%A_Index%
 			WinGetTitle, title, ahk_id %this_id%
-			if (InStr(title, "Cherry Studio"))
+			if (InStr(title, "Cherry Studio") || InStr(title, "豆包"))
 			{
 				target_id := this_id
 				break

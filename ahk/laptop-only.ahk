@@ -1,4 +1,4 @@
-#Warn ; 启用警告
+﻿#Warn ; 启用警告
 #SingleInstance Force ; 如果脚本已经在运行，则终止旧实例并启动新实例
 ; 鼠标中键和CapsLock：若当前窗口不是豆包，则切换到豆包窗口
 MButton::

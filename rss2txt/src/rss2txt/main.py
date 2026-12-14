@@ -10,7 +10,7 @@ import click
 
 from . import render
 from .config import CONFIG_PATH, load_config
-from .output import prepend_blocks, read_output, write_output
+from .output import append_blocks, read_output, write_output
 from .sources import Entry, Source, get_source
 from .state import load_state, save_state
 
@@ -60,7 +60,7 @@ def interleave(
 )
 @click.option("--dry-run", is_flag=True, help="只打印结果，不写输出文件和状态文件")
 def cli(config_path: Path | None, limit: int | None, dry_run: bool) -> None:
-    """抓取订阅源，把新内容插到 txt 文件开头。"""
+    """抓取订阅源，把新内容追加到 txt 文件末尾。"""
 
     try:
         config, created = load_config(config_path)
@@ -129,7 +129,7 @@ def cli(config_path: Path | None, limit: int | None, dry_run: bool) -> None:
         click.echo(render.join_blocks(blocks))
         return
 
-    write_output(config.output_path, prepend_blocks(old_text, blocks))
+    write_output(config.output_path, append_blocks(old_text, blocks))
 
     # 只把真正输出过的条目标记已读；超出本轮上限的留到下次继续
     for source, entry in ordered:

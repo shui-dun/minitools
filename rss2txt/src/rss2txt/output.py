@@ -1,4 +1,4 @@
-"""输出文件读写：新内容插到开头，旧内容保留。"""
+"""输出文件读写：新内容追加到末尾，旧内容保留。"""
 
 from __future__ import annotations
 
@@ -7,13 +7,13 @@ from pathlib import Path
 from .render import ITEM_SEPARATOR, join_blocks
 
 
-def prepend_blocks(old_text: str, blocks: list[str]) -> str:
-    """把新内容拼到旧内容前面。"""
+def append_blocks(old_text: str, blocks: list[str]) -> str:
+    """把新内容拼到旧内容后面。"""
 
     new_part = join_blocks(blocks)
     if not old_text.strip():
         return new_part + "\n"
-    return f"{new_part}\n\n{ITEM_SEPARATOR}\n\n{old_text}"
+    return f"{old_text.rstrip()}\n\n{ITEM_SEPARATOR}\n\n{new_part}\n"
 
 
 def write_output(path: Path, text: str) -> None:

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from rss2txt.config import DEFAULTS, Config, Feed
 from rss2txt.main import interleave
-from rss2txt.output import prepend_blocks
+from rss2txt.output import append_blocks
 from rss2txt.render import html_to_text, join_blocks, render_item, truncate
 from rss2txt.sources import Entry, get_source
 
@@ -97,7 +97,7 @@ def test_join_blocks_uses_item_separator():
     assert "\n\n------------\n\n" in text
 
 
-def test_prepend_blocks_keeps_old_content():
-    text = prepend_blocks("旧内容\n", ["新内容"])
-    assert text.startswith("新内容")
-    assert text.endswith("旧内容\n")
+def test_append_blocks_keeps_old_content():
+    text = append_blocks("旧内容\n", ["新内容"])
+    assert text.startswith("旧内容")
+    assert text.endswith("新内容\n")

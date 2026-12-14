@@ -75,7 +75,7 @@ def _default_config_dict() -> dict:
 def _write_default_config(path: Path) -> None:
     header = (
         "# rss2txt 配置文件\n"
-        "# output_path：生成的 txt 路径；每轮新内容会插到文件开头，旧内容保留。\n"
+        "# output_path：生成的 txt 路径；每轮新内容会追加到文件末尾，旧内容保留。\n"
         "# max_items_per_feed：每个板块每轮最多输出几条（首次运行也只输出这么多）。\n"
         "# comments_per_item：每条内容附几条评论（0 表示不抓评论）。\n"
         "# body_limit / comment_limit：正文和单条评论的字符上限。\n"

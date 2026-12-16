@@ -71,34 +71,22 @@ LeidianMoveDown:
 
 ; --- 屏幕三分镜像 ---
 ; 把当前窗口竖直切分为左/中/右三份，将中间一份原样复制显示到左右两侧
-; (全局变量 leidianMirrorOn / leidianMirrorInterval 的初始化在 leidian.global.ahk)
-
-LeidianMirrorTick:
-    MirrorTick()
-return
+; 用 DWM 缩略图实现：由桌面合成器随窗口画面自动刷新，不需要定时截屏，
+; 画面无额外延迟且几乎不占 CPU
+; (全局变量 leidianMirrorOn 的初始化在 leidian.global.ahk)
 
 MirrorStart()
 {
     global leidianMirrorOn, leidianMirrorLeftHwnd, leidianMirrorRightHwnd
-    global leidianMirrorHdcScreen, leidianMirrorHdcMem, leidianMirrorHbm
-    global leidianMirrorMidX, leidianMirrorMidY, leidianMirrorMidW, leidianMirrorMidH
-    global leidianMirrorSideW, leidianMirrorH, leidianMirrorInterval
+    global leidianMirrorLeftThumb, leidianMirrorRightThumb
 
-    ; 获取当前窗口（雷电模拟器）的位置和大小
+    ; 获取当前窗口（雷电模拟器）的句柄、位置和大小
+    WinGet, srcHwnd, ID, A
     WinGetPos, winX, winY, winW, winH, A
 
     thirdW := winW // 3
-    midX := winX + thirdW
     midW := winW - 2 * thirdW
-    rightX := midX + midW
-
-    ; 保存中间 1/3（截取源）和两侧（显示目标）的几何信息
-    leidianMirrorMidX := midX
-    leidianMirrorMidY := winY
-    leidianMirrorMidW := midW
-    leidianMirrorMidH := winH
-    leidianMirrorSideW := thirdW
-    leidianMirrorH := winH
+    rightX := winX + thirdW + midW
 
     ; 创建左右两个覆盖窗口：无边框、置顶、鼠标穿透、不抢焦点
     ; 必须加 -DPIScale，否则高分屏下 Gui 会把 w/h 按系统缩放比例放大，与 WinGetPos 返回的物理像素对不上
@@ -112,64 +100,45 @@ MirrorStart()
     Gui, LeidianMirrorRight: Show, NoActivate x%rightX% y%winY% w%thirdW% h%winH%, LeidianMirrorRight
     WinSet, Transparent, 255, ahk_id %leidianMirrorRightHwnd%
 
-    ; 创建 GDI 资源，后续每帧复用
-    leidianMirrorHdcScreen := DllCall("GetDC", "Ptr", 0, "Ptr")
-    leidianMirrorHdcMem := DllCall("CreateCompatibleDC", "Ptr", leidianMirrorHdcScreen, "Ptr")
-    leidianMirrorHbm := DllCall("CreateCompatibleBitmap", "Ptr", leidianMirrorHdcScreen, "int", midW, "int", winH, "Ptr")
-    DllCall("SelectObject", "Ptr", leidianMirrorHdcMem, "Ptr", leidianMirrorHbm)
+    ; 注册 DWM 缩略图：把源窗口画面实时映射到两个覆盖窗口
+    ; 注意：Ptr* 输出参数必须预先赋值，否则 #Warn 会报 "has not been assigned a value"
+    leidianMirrorLeftThumb := 0
+    leidianMirrorRightThumb := 0
+    DllCall("dwmapi\DwmRegisterThumbnail", "Ptr", leidianMirrorLeftHwnd, "Ptr", srcHwnd, "Ptr*", leidianMirrorLeftThumb, "Int")
+    DllCall("dwmapi\DwmRegisterThumbnail", "Ptr", leidianMirrorRightHwnd, "Ptr", srcHwnd, "Ptr*", leidianMirrorRightThumb, "Int")
+
+    ; DWM_THUMBNAIL_PROPERTIES 结构（48 字节）：
+    ;   dwFlags(0) / rcDestination(4) / rcSource(20) / opacity(36) / fVisible(40) / fSourceClientAreaOnly(44)
+    ; 源窗口按 1:1 映射到目标矩形（宽度都是 winW），把目标矩形整体左移一个 thirdW，
+    ; 覆盖窗口里就只露出源窗口的中间 1/3 区域；窗口宽度不能整除 3 时把多出的 1~2 像素居中裁掉
+    cropX := thirdW + (midW - thirdW) // 2
+    VarSetCapacity(props, 48, 0)
+    NumPut(0x1 | 0x4 | 0x8, props, 0, "UInt")      ; DWM_TNP_RECTDESTINATION | DWM_TNP_OPACITY | DWM_TNP_VISIBLE
+    NumPut(-cropX, props, 4, "Int")                ; rcDestination.left
+    NumPut(0, props, 8, "Int")                     ; rcDestination.top
+    NumPut(winW - cropX, props, 12, "Int")         ; rcDestination.right
+    NumPut(winH, props, 16, "Int")                 ; rcDestination.bottom
+    NumPut(255, props, 36, "UChar")                ; opacity
+    NumPut(1, props, 40, "Int")                    ; fVisible
+    DllCall("dwmapi\DwmUpdateThumbnailProperties", "Ptr", leidianMirrorLeftThumb, "Ptr", &props, "Int")
+    DllCall("dwmapi\DwmUpdateThumbnailProperties", "Ptr", leidianMirrorRightThumb, "Ptr", &props, "Int")
 
     leidianMirrorOn := 1
-    SetTimer, LeidianMirrorTick, %leidianMirrorInterval%
-    MirrorTick()
-}
-
-MirrorTick()
-{
-    global leidianMirrorLeftHwnd, leidianMirrorRightHwnd
-    global leidianMirrorHdcScreen, leidianMirrorHdcMem
-    global leidianMirrorMidX, leidianMirrorMidY, leidianMirrorMidW, leidianMirrorMidH
-    global leidianMirrorSideW, leidianMirrorH
-
-    static SRCCOPY := 0x00CC0020
-
-    ; 1. 截取窗口中 1/3 的画面到内存位图
-    DllCall("BitBlt", "Ptr", leidianMirrorHdcMem, "int", 0, "int", 0, "int", leidianMirrorMidW, "int", leidianMirrorMidH, "Ptr", leidianMirrorHdcScreen, "int", leidianMirrorMidX, "int", leidianMirrorMidY, "uint", SRCCOPY)
-
-    ; 2. 原样复制到左右两个覆盖窗口
-    MirrorDrawSide(leidianMirrorLeftHwnd)
-    MirrorDrawSide(leidianMirrorRightHwnd)
-}
-
-MirrorDrawSide(hwnd)
-{
-    global leidianMirrorHdcMem, leidianMirrorMidW, leidianMirrorMidH
-    global leidianMirrorSideW, leidianMirrorH
-
-    static SRCCOPY := 0x00CC0020, COLORONCOLOR := 3
-
-    hdc := DllCall("GetDC", "Ptr", hwnd, "Ptr")
-    ; 用 StretchBlt 而不是 BitBlt：窗口宽度不能整除 3 时中间份比两侧宽 1~2 像素，需要缩放对齐
-    DllCall("SetStretchBltMode", "Ptr", hdc, "int", COLORONCOLOR)
-    DllCall("StretchBlt", "Ptr", hdc, "int", 0, "int", 0, "int", leidianMirrorSideW, "int", leidianMirrorH, "Ptr", leidianMirrorHdcMem, "int", 0, "int", 0, "int", leidianMirrorMidW, "int", leidianMirrorMidH, "uint", SRCCOPY)
-    DllCall("ReleaseDC", "Ptr", hwnd, "Ptr", hdc)
 }
 
 MirrorStop()
 {
-    global leidianMirrorOn, leidianMirrorHdcScreen, leidianMirrorHdcMem, leidianMirrorHbm
+    global leidianMirrorOn, leidianMirrorLeftThumb, leidianMirrorRightThumb
 
     if (!leidianMirrorOn)
         return
     leidianMirrorOn := 0
 
-    SetTimer, LeidianMirrorTick, Off
+    ; 注销 DWM 缩略图，再销毁覆盖窗口
+    DllCall("dwmapi\DwmUnregisterThumbnail", "Ptr", leidianMirrorLeftThumb)
+    DllCall("dwmapi\DwmUnregisterThumbnail", "Ptr", leidianMirrorRightThumb)
     Gui, LeidianMirrorLeft: Destroy
     Gui, LeidianMirrorRight: Destroy
-
-    ; 释放 GDI 资源
-    DllCall("DeleteObject", "Ptr", leidianMirrorHbm)
-    DllCall("DeleteDC", "Ptr", leidianMirrorHdcMem)
-    DllCall("ReleaseDC", "Ptr", 0, "Ptr", leidianMirrorHdcScreen)
 }
 
 #IfWinActive
